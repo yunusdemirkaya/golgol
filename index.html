@@ -593,7 +593,7 @@ function guestData(d){
     L.ok=true;
     if(mode=='menu') play('guest');
     L.away=0;
-    if(!stale){ net=unpack(d); me=clamp(d.me|0,0,(net?.p.length||1)-1) }
+    if(!stale){ const u=unpack(d); if(u!==net){ net=u; netIn(u,fin(d.ts)) } me=clamp(d.me|0,0,(net?.p.length||1)-1) }
     if(Array.isArray(d.fx)) d.fx.forEach(playFx);
   }
 }
@@ -901,7 +901,7 @@ const friendLink=()=>location.origin+location.pathname+'#ark='+myCode;
 let wake=null;
 const soloRoster=()=>[{n:myName,t:0},{n:'BOT · '+LV[level],t:1}];
 function play(m,pl){
-  mode=m; S=newGame(pl||soloRoster()); prev=null; view=net=null; pred=null; hist=[]; parts.length=0; bubbles=[]; botMem.length=0; setPause(false); statDone=false;
+  mode=m; S=newGame(pl||soloRoster()); prev=null; view=net=null; nbuf=[]; noff=null; pred=null; hist=[]; parts.length=0; bubbles=[]; botMem.length=0; setPause(false); statDone=false;
   if(!pl){ ctl=['me','bot']; me=0 }
   if(m=='guest') me=0;
   hint=plays<3; store.set('ck-plays',++plays);
@@ -1439,12 +1439,13 @@ function rematch(){ S=newGame(S.p.map(p=>({n:p.n,t:p.t}))); prev=null; parts.len
 $('restart').onclick=()=>{ snd.click(); setPause(false); rematch() };
 $('pmenu').onclick=()=>{ snd.click(); toMenu() };
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){ if(mode=='solo'&&!S.over) setPause(true); return }
+  if(document.hidden){ if(mode=='solo'&&!S.over) setPause(true); if(mode=='host') bgSim(true); return }
+  bgSim(false);
   document.title='GolGol';
   if(mode!='menu') lockWake();   // tarayıcı gizlenince ekran kilidini bırakır
 });
 // sekme arka plandayken döngü durur: rakip "bağlantı koptu" sanmasın diye nabız gönder
-setInterval(()=>{ if(document.hidden) for(const L of allL()) lsend(L,{hb:1}) },1000);
+setInterval(()=>{ if(document.hidden&&!bgT) for(const L of allL()) lsend(L,{hb:1}) },1000);
 let quitArm=0;
 $('quit').onclick=()=>{
   if(mode=='solo') return S.over?toLobby():setPause(true);
@@ -1539,11 +1540,28 @@ function endUI(v,now){
 
 // ---------- ana döngü ----------
 let last=performance.now(), acc=0, tick=0, sent=0, kLatch=false;
-function smooth(dt){
+// misafir: host kareleri düzensiz gelir (internet dalgalanması). Gelen kareler tamponlanıp
+// dalgalanma kadar geriden, iki kare arası ara konumla oynatılır; paket gecikince ekran takılıp sıçramaz.
+let nbuf=[], noff=null, njit=10, ndel=60;
+function netIn(s,ts){
+  if(!ts) return;
+  const o=ts-performance.now();   // host saati - yerel saat (+ yol süresi); en hızlı paket referans
+  noff=noff==null?o:Math.max(o,noff-.05);
+  njit=Math.max(njit*.985,noff-o);   // son zamanlardaki en kötü gecikme farkı
+  s.ht=ts; nbuf.push(s); if(nbuf.length>40) nbuf.shift();
+}
+function smooth(dt,now){
   if(!net) return;
-  if(!view||view.p.length!=net.p.length){ view=net; return }
-  const a=1-Math.pow(.45,dt*60), L=(p,q)=>({...q,x:p.x+(q.x-p.x)*a,y:p.y+(q.y-p.y)*a});
-  view={...net,p:net.p.map((q,i)=>L(view.p[i],q)),b:L(view.b,net.b),k:[L(view.k[0],net.k[0]),L(view.k[1],net.k[1])]};
+  if(!nbuf.length||noff==null){ view=net; return }
+  ndel+=(clamp(40+njit*1.1,45,260)-ndel)*Math.min(1,dt*2);
+  const rt=now+noff-ndel, n=nbuf.length;
+  let i=0; while(i<n&&nbuf[i].ht<=rt) i++;
+  if(i==0){ view=nbuf[0]; return }
+  const a=nbuf[i==n?n-2:i-1]||nbuf[n-1], b=nbuf[i==n?n-1:i], span=b.ht-a.ht;
+  if(a===b||span<=0||a.p.length!=b.p.length){ view=b; return }
+  const u=Math.min((rt-a.ht)/span,1+70/span);   // son kareden sonrası: en fazla 70 ms ileri tahmin
+  const L=(o,q)=>Math.abs(q.x-o.x)+Math.abs(q.y-o.y)>80?q:{...q,x:o.x+(q.x-o.x)*u,y:o.y+(q.y-o.y)*u};   // başlama vuruşu ışınlanması kaymasın
+  view={...b,p:b.p.map((q,j)=>L(a.p[j],q)),b:L(a.b,b.b),k:[L(a.k[0],b.k[0]),L(a.k[1],b.k[1])]};
 }
 // misafir tahmini: kendi oyuncusu yerelde anında hareket eder; sunucu konumu gelince
 // ping kadar önceki tahminle karşılaştırılıp hata yumuşakça düzeltilir (gecikme hissedilmez)
@@ -1588,6 +1606,28 @@ function drawMenuBg(now){
   parts.length=0; shake=flash=celebrate=0; cardAnim=bannerAnim=null;
   draw(s,0,now);
 }
+function simulate(dt,mine,now){
+  if(mode=='solo'&&(paused||portraitMQ.matches)){ acc=0; return }
+  acc=Math.min(acc+dt,.2);
+  while(acc>=1/60){
+    acc-=1/60; prev=snap(S);
+    step(S,ctl.map((c,i)=>c=='me'?mine:c=='bot'?bot(S,i,level):now-c.inpAt>400?IDLE:c.kq?{...c.inp,k:true}:c.inp));
+    for(const L of links) L.kq=false;
+    for(const e of S.fx){ playFx(e); if(mode=='host') outFx.push(e) }
+    S.fx.length=0;
+    if(mode=='host'&&++tick%2==0){ const pk={...pack(S),fx:outFx.splice(0),ph}; for(const L of links) lsend(L,{...pk,me:L.slot}) }
+  }
+}
+// oda sahibinin sekmesi arka plana geçince rAF durur ve maç herkes için donar:
+// gizliyken simülasyonu worker saatiyle sürdür (worker zamanlayıcıları kısılmaz; telefon uygulamadan çıkınca yine durur)
+let bgT=null;
+function bgSim(on){
+  if(!on){ bgT?.terminate(); bgT=null; return }
+  if(bgT) return;
+  bgT=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'])));
+  bgT.onmessage=()=>{ if(!document.hidden||mode!='host') return bgSim(false);
+    const now=performance.now(), dt=Math.min(.1,Math.max(0,(now-last)/1000)); last=now; simulate(dt,IDLE,now) };
+}
 function frame(now){
   requestAnimationFrame(frame);
   const dt=Math.min(.1,Math.max(0,(now-last)/1000)); last=now;
@@ -1600,25 +1640,14 @@ function frame(now){
   if(mode=='guest'){
     kLatch=kLatch||mine.k;
     if(now-sent>=32&&hostL){ lsend(hostL,{i:[r1(mine.x),r1(mine.y),kLatch?1:0]}); sent=now; kLatch=false }
-    smooth(dt); predict(dt,mine,now);
+    smooth(dt,now); predict(dt,mine,now);
     if(view){
       v=view;
       if(pred){ const a=pacc*60, px=pred.px+(pred.x-pred.px)*a, py=pred.py+(pred.y-pred.py)*a;
         v={...view,p:view.p.map((p,i)=>i==me?{...p,x:p.x+(px-p.x)*pred.w,y:p.y+(py-p.y)*pred.w}:p)} }
     }
   } else {
-    if(mode=='solo'&&(paused||portraitMQ.matches)) acc=0;
-    else {
-      acc=Math.min(acc+dt,.2);
-      while(acc>=1/60){
-        acc-=1/60; prev=snap(S);
-        step(S,ctl.map((c,i)=>c=='me'?mine:c=='bot'?bot(S,i,level):now-c.inpAt>400?IDLE:c.kq?{...c.inp,k:true}:c.inp));
-        for(const L of links) L.kq=false;
-        for(const e of S.fx){ playFx(e); if(mode=='host') outFx.push(e) }
-        S.fx.length=0;
-        if(mode=='host'&&++tick%2==0){ const pk={...pack(S),fx:outFx.splice(0),ph}; for(const L of links) lsend(L,{...pk,me:L.slot}) }
-      }
-    }
+    simulate(dt,mine,now);
     v=tween(S,acc*60);
   }
   if(mode=='menu') return;
