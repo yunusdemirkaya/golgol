@@ -1,0 +1,4 @@
+# oyun güncellenince herkes yeni sürümü hemen alsın
+<FilesMatch "\.(html|php)$">
+  Header set Cache-Control "no-cache"
+</FilesMatch>
