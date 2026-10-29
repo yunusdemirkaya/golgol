@@ -203,7 +203,7 @@ input::placeholder{color:rgba(255,255,255,.35)}
     <span>Süre</span><div class="seg" id="len"><button data-v="2">2 dk</button><button data-v="3">3 dk</button><button data-v="5">5 dk</button></div>
     <span>Kaleci</span><div class="seg" id="gk"><button data-v="1">Kaleli</button><button data-v="0">Kalesiz</button></div>
     <span>Saha</span><div class="seg" id="fld"><button data-v="0">Stadyum</button><button data-v="1">Halı Saha</button><button data-v="2">Plaj</button></div>
-    <span>Takım</span><div class="seg" id="ts"><button data-v="1">1v1</button><button data-v="2">2v2</button><button data-v="3">3v3</button><button data-v="4">4v4</button></div>
+    <span>Takım</span><div class="seg" id="ts"><button data-v="1">1v1</button><button data-v="2">2v2</button><button data-v="3">3v3</button><button data-v="4">4v4</button><button data-v="0">Botsuz</button></div>
     <span>Kaos</span><div class="seg" id="kaos"><button data-v="1">Kartlar açık</button><button data-v="0">Kapalı</button></div>
     <span>Bot</span><div class="seg" id="blv"><button data-v="0">Kolay</button><button data-v="1">Orta</button><button data-v="2">Zor</button></div>
   </div>
@@ -313,7 +313,7 @@ let S, view=null, net=null, mode='menu', me=0, level=clamp(+store.get('ck-lv',1)
 let peer=null, searching=false, room='', outFx=[];
 let myName=clean(store.get('ck-name',''),12)||'Oyuncu'+(Math.random()*90+10|0);
 let matchLen=[2,3,5].includes(+store.get('ck-len',2))?+store.get('ck-len',2):2, chaos=store.get('ck-kaos','1')!='0', paused=false;
-let keeper=store.get('ck-gk','1')!='0', field=clamp(+store.get('ck-fld',0)|0,0,FIELDS.length-1), tsize=clamp(+store.get('ck-ts',1)|0,1,4);
+let keeper=store.get('ck-gk','1')!='0', field=clamp(+store.get('ck-fld',0)|0,0,FIELDS.length-1), tsize=clamp(+store.get('ck-ts',1)|0,0,4);   // 0: botsuz, sadece odadakiler
 let stats; try{ stats=JSON.parse(store.get('ck-stats','')) }catch{} if(![0,1,2].every(i=>Array.isArray(stats?.bot?.[i]))||!Array.isArray(stats.net)) stats={bot:[[0,0],[0,0],[0,0]],net:[0,0]};
 let plays=+store.get('ck-plays',0)||0;
 
@@ -749,13 +749,16 @@ const SEG_IDS=['len','kaos','gk','fld','ts','blv'];
 function drawLobby(){
   const guest=!!hostL, loc=roomKind=='yerel';
   const set=guest?(lob?.set||setArr()):setArr();
+  if(loc&&!set[4]) set[4]=1;   // botlarla maçta botsuz seçeneği yok
+  $('ts').querySelector('[data-v="0"]').hidden=loc;
+  $('blv').hidden=$('blv').previousElementSibling.hidden=!(set[4]|0);   // botsuzda bot zorluğu anlamsız
   const pl=guest?(lob?.pl||[]):[[myName,hostTeam],...links.map(L=>[L.n,L.t])], you=guest?lob?.you|0:0;
   $('lobName').textContent=loc?'Botlarla Maç':guest?clean(lob?.n,28)||'Oda':RO.n;
   $('lobCode').textContent=loc?'':guest?(lob?.code?'Kod: '+clean(lob.code,4):''):'Kod: '+room+(RO.pw?' 🔒':'');
   for(const t of [0,1]){
     const box=$('tm'+t); box.textContent='';
     pl.forEach((q,i)=>{ if((q?.[1]?1:0)!=t) return; const r=document.createElement('div'); r.className='pl'+(i==you?' me':''); r.textContent=(i==0?'👑 ':'')+(clean(q[0],12)||'?'); box.append(r) });
-    const cnt=pl.filter(q=>(q?.[1]?1:0)==t).length, want=Math.max(set[4]|0||1,...[0,1].map(k=>pl.filter(q=>(q?.[1]?1:0)==k).length));
+    const cnt=pl.filter(q=>(q?.[1]?1:0)==t).length, want=set[4]|0?Math.max(set[4]|0,...[0,1].map(k=>pl.filter(q=>(q?.[1]?1:0)==k).length)):0;
     for(let k=cnt;k<want;k++){ const r=document.createElement('div'); r.className='pl bot'; r.textContent='🤖 Bot'; box.append(r) }
   }
   SEG_IDS.forEach((id,k)=>{ segPick(id,set[k]|0); $(id).classList.toggle('ro',guest) });
@@ -766,7 +769,9 @@ function start(){
   if(mode!='menu'&&mode!='host'&&mode!='solo') return;
   const pl=[{n:myName,t:hostTeam,c:'me'},...links.map(L=>({n:L.n,t:L.t,c:L}))];
   const cnt=[0,0]; pl.forEach(p=>cnt[p.t]++);
-  const quick=!room&&roomKind!='yerel', want=Math.max(quick?1:tsize,cnt[0],cnt[1]);   // hızlı maç hep 1'e 1
+  const quick=!room&&roomKind!='yerel', fill=quick?1:roomKind=='yerel'?Math.max(1,tsize):tsize;   // hızlı maç hep 1'e 1
+  if(!fill&&!(cnt[0]&&cnt[1])) return toast('Botsuz maç için iki takımda da en az 1 kişi olmalı');
+  const want=fill?Math.max(fill,cnt[0],cnt[1]):0;   // botsuz: takımlar eşit olmasa da bot eklenmez
   let b=0; for(const t of [0,1]) while(cnt[t]<want){ pl.push({n:'BOT'+(++b>1?' '+b:''),t,c:'bot'}); cnt[t]++ }
   pl.sort((a,b)=>a.t-b.t);
   ctl=pl.map(p=>p.c); me=ctl.indexOf('me'); links.forEach(L=>L.slot=ctl.indexOf(L));
