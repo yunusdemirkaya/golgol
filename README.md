@@ -1,6 +1,6 @@
 # GolGol
 
-Tarayıcıda oynanan arcade futbol. 1'e 1 ya da 2'ye 2, 4 kişiye kadar online oda, kaos kartları. Kurulum ya da derleme yok: her şey `index.html` içinde, PeerJS CDN'den yüklenir.
+Tarayıcıda oynanan 3D arcade futbol. 1v1'den 4v4'e, 8 kişiye kadar online oda, kaos kartları. Kurulum ya da derleme yok: her şey `index.html` içinde; Three.js (0.160) ve PeerJS CDN'den yüklenir.
 
 ## Oynamak
 
@@ -17,15 +17,27 @@ PHP olmadan da oyun açılır, yalnızca oda listesi boş görünür.
 - İlk açılışta kullanıcı adı seçilir. Kayıt ya da şifre yok, ad tarayıcıda saklanır.
 - **Rakip Bul:** ilk bulunan rakiple hemen 1'e 1 maç.
 - **Odalar:** açık odalar adı, ayarları, oyuncu sayısı ve 🔒 şifre durumuyla listelenir. **Oda Kur** ile ad, isteğe bağlı şifre ve listede görünürlük seçilir.
-- **Oda ekranı:** en fazla 4 kişi. Takımlar, süre, kaleli / kalesiz, saha (Stadyum, Halı Saha, Plaj), 1'e 1 / 2'ye 2, kaos kartları ve bot seviyesi. Eksik yerlere bot girer. Alttaki sohbetten yazışılır, maçı oda sahibi başlatır.
+- **Oda ekranı:** en fazla 8 kişi. Takımlar, süre, kaleli / kalesiz, saha (Stadyum, Halı Saha, Plaj), 1v1–4v4, kaos kartları ve bot seviyesi. Eksik yerlere bot girer. Alttaki sohbetten yazışılır, maçı oda sahibi başlatır.
 - **Arkadaşlar:** her oyuncunun kalıcı 6 haneli kodu ve `#ark=KOD` davet linki var. Çevrimiçi arkadaşa "Davet et" ile oda daveti gider.
 - **Bota Karşı:** aynı oda ekranında ayar seçilip botlarla oynanır.
 
 Odalar `rooms.php`'ye 5 saniyede bir kalp atışı yollar; 20 saniye sessiz kalan oda listeden düşer. Liste `data/rooms.json` dosyasında tutulur.
 
+## Kontroller
+
+| | Klavye | Dokunmatik |
+|---|---|---|
+| Koş | WASD / oklar | sol yarıda joystick |
+| Şut (basılı tut = güç, tam dolunca güçlü şut) | Boşluk / J | ŞUT |
+| Aşırtma (kaleci çıktıysa) | Shift / F / U | AŞIRT |
+| Pas (en uygun takım arkadaşına) | E / K / Z | PAS |
+| Ara pas (koşu yoluna, gerekirse havadan) | Q / L / X | ARA PAS |
+
+Koşarken yana doğru vurulan şut falso alır. Gol sonrası tekrar, şut ya da pas tuşuyla geçilir.
+
 ## Ağ
 
-Host otoriter P2P (PeerJS). Odayı kuran oyuncu fiziği çalıştırır, misafirler ona bağlanır. Maç ortasında ayrılan oyuncunun yerine bot girer.
+Host otoriter P2P (PeerJS). Odayı kuran oyuncu fiziği çalıştırır, misafirler ona bağlanır. Maç ortasında ayrılan oyuncunun yerine bot girer. Paket biçimi değiştiği için oda önekleri `golgol-v2-`; eski sürümle açık sekmeler yeni odaları görmez.
 
 ## Sesler
 

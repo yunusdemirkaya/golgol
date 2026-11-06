@@ -13,7 +13,7 @@ $rooms = array_filter($rooms, fn($r) => $now - $r['t'] < 20);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $d = json_decode(file_get_contents('php://input'), true) ?: [];
     $id = (string)($d['id'] ?? '');
-    if (preg_match('/^golgol-v1-(oda-[A-Z]{4}|lobi)$/', $id)) {
+    if (preg_match('/^golgol-v2-(oda-[A-Z]{4}|lobi)$/', $id)) {
         if (!empty($d['bye'])) unset($rooms[$id]);
         elseif (isset($rooms[$id]) || count($rooms) < 100) $rooms[$id] = [
             'id' => $id,
