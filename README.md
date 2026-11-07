@@ -17,7 +17,7 @@ PHP olmadan da oyun açılır, yalnızca oda listesi boş görünür.
 - İlk açılışta kullanıcı adı seçilir. Kayıt ya da şifre yok, ad tarayıcıda saklanır.
 - **Rakip Bul:** ilk bulunan rakiple hemen 1'e 1 maç.
 - **Odalar:** açık odalar adı, ayarları, oyuncu sayısı ve 🔒 şifre durumuyla listelenir. **Oda Kur** ile ad, isteğe bağlı şifre ve listede görünürlük seçilir.
-- **Oda ekranı:** en fazla 8 kişi. Takımlar, süre, kaleli / kalesiz, saha (Stadyum, Halı Saha, Plaj), 1v1–4v4, kaos kartları ve bot seviyesi. Eksik yerlere bot girer. Alttaki sohbetten yazışılır, maçı oda sahibi başlatır.
+- **Oda ekranı:** en fazla 8 kişi. Takımlar, süre, kaleli / kalesiz, saha (Stadyum, Halı Saha, Plaj), saha boyutu (Küçük / Orta / Büyük), 1v1–4v4, kaos kartları ve bot seviyesi. Eksik yerlere bot girer. Alttaki sohbetten yazışılır, maçı oda sahibi başlatır.
 - **Arkadaşlar:** her oyuncunun kalıcı 6 haneli kodu ve `#ark=KOD` davet linki var. Çevrimiçi arkadaşa "Davet et" ile oda daveti gider.
 - **Bota Karşı:** aynı oda ekranında ayar seçilip botlarla oynanır.
 
@@ -33,7 +33,7 @@ Odalar `rooms.php`'ye 5 saniyede bir kalp atışı yollar; 20 saniye sessiz kala
 | Pas (en uygun takım arkadaşına) | E / K / Z | PAS |
 | Ara pas (koşu yoluna, gerekirse havadan) | Q / L / X | ARA PAS |
 
-Koşarken yana doğru vurulan şut falso alır. Gol sonrası tekrar, şut ya da pas tuşuyla geçilir.
+Top ayağa yakın sürülür: keskin dönüşte ve geri dönüşte top oyuncunun etrafından yeni yöne döner, durunca ayakta kalır. Koşarken yana doğru vurulan şut falso alır. Gol sonrası tekrar, şut ya da pas tuşuyla geçilir.
 
 ## Ağ
 

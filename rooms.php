@@ -1,6 +1,6 @@
 <?php
 // Açık oda listesi. Odayı kuran oyuncu 5 sn'de bir kalp atışı yollar; 20 sn sessiz kalan oda listeden düşer.
-// GET: listeyi verir. POST {id,n,p,m,g,k,d,c,gk,f} ekler/günceller, {id,bye:1} siler.
+// GET: listeyi verir. POST {id,n,p,m,g,k,d,c,gk,f,z} ekler/günceller, {id,bye:1} siler.
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 $file = __DIR__ . '/data/rooms.json';
@@ -26,6 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'c' => empty($d['c']) ? 0 : 1,
             'gk' => empty($d['gk']) ? 0 : 1,
             'f' => max(0, min(2, (int)($d['f'] ?? 0))),
+            'z' => max(0, min(2, (int)($d['z'] ?? 1))),
             't' => $now,
         ];
     }
