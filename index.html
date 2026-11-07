@@ -8,6 +8,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="description" content="GolGol: tarayıcıda, telefonda ve bilgisayarda oynanan 1'e 1 arcade futbol. Kaos kartları, online eşleşme, sohbet.">
 <title>GolGol</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="GolGol">
+<script>
+// uygulama olarak yükleme: tarayıcının teklifi oyun motoru yüklenmeden gelebilir, saklanır
+addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); window.__inst=e; const b=document.getElementById('inst'); if(b) b.hidden=false });
+if('serviceWorker' in navigator) addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E⚽%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -197,6 +205,7 @@ input::placeholder{color:rgba(255,255,255,.35)}
   <button id="goRooms" class="btn white">Odalar</button>
   <button id="goFr" class="btn ghost">Arkadaşlar<span id="frn" class="badge" hidden></span></button>
   <button id="solo" class="btn ghost">Bota Karşı</button>
+  <button id="inst" class="btn ghost" hidden>📲 Uygulama olarak yükle</button>
   <p id="rec" class="rec"></p>
   <button type="button" id="goSet" class="me">👤 <b id="hiName"></b> · ⚙ Ayarlar</button>
 </div>
@@ -1977,6 +1986,13 @@ $('lobShare').onclick=async()=>{
   try{ await navigator.clipboard.writeText(url); toast('Oda linki kopyalandı') }catch{ prompt('Linki kopyala:',url) }
 };
 const setSum=()=>{ $('hiName').textContent=myName };
+// uygulama olarak yükle: Chrome/Edge/Android tarayıcı penceresi açar; iPhone'da Safari'nin Ana Ekrana Ekle adımı gösterilir
+{ const app=matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches||navigator.standalone, ios=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform=='MacIntel'&&navigator.maxTouchPoints>1;
+  $('inst').hidden=app||!(window.__inst||ios);
+  addEventListener('appinstalled',()=>{ window.__inst=null; $('inst').hidden=true; toast('GolGol yüklendi, ana ekrandan açabilirsin') });
+  $('inst').onclick=async()=>{ snd.click(); const e=window.__inst;
+    if(e){ e.prompt(); try{ await e.userChoice }catch{} window.__inst=null; $('inst').hidden=true }
+    else toast("Safari'de alttaki <b>Paylaş</b> düğmesine dokun, sonra <b>Ana Ekrana Ekle</b>",null,8000) } }
 // kontrol kartı (oda, mola, ayarlar): dokunmatikte buton adları, klavyede tuşlar
 { const T=matchMedia('(pointer:coarse)').matches, k=a=>a.map(x=>`<kbd>${x}</kbd>`).join('');
   const rows=T?[['Koş / top sür','Sol yarıda başparmak'],['Şut',k(['ŞUT'])+'<small>basılı tut = güç</small>'],['Aşırtma',k(['AŞIRT'])+'<small>kaleci çıktıysa</small>'],['Pas',k(['PAS'])],['Ara pas',k(['ARA PAS'])+'<small>koşu yoluna</small>'],['Müdahale','Topsuzken '+k(['ŞUT'])]]

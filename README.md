@@ -12,6 +12,8 @@ php -S localhost:8000
 
 PHP olmadan da oyun açılır, yalnızca oda listesi boş görünür.
 
+**Uygulama olarak yükleme:** `manifest.json`, ikonlar ve `sw.js` (önce ağ, çevrimdışında son kopya) sayesinde Chrome/Edge/Android'de menüdeki **📲 Uygulama olarak yükle** düğmesiyle ya da adres çubuğundaki yükle simgesiyle kurulur; iPhone'da Safari → Paylaş → Ana Ekrana Ekle. Yükleme yalnız HTTPS'te (ya da localhost'ta) çalışır.
+
 ## Akış
 
 - İlk açılışta kullanıcı adı seçilir. Kayıt ya da şifre yok, ad tarayıcıda saklanır.

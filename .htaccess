@@ -1,4 +1,5 @@
 # oyun güncellenince herkes yeni sürümü hemen alsın
-<FilesMatch "\.(html|php)$">
+<FilesMatch "\.(html|php|js|json)$">
   Header set Cache-Control "no-cache"
 </FilesMatch>
+AddType application/javascript .js
