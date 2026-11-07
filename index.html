@@ -824,7 +824,49 @@ function cleanup(){
   for(const c of pend) try{c.close()}catch{}
   try{peer?.destroy()}catch{}
   links=[]; hostL=null; pend.clear(); peer=null; roomKind=''; room=''; lob=null;
+  rlyStop();
 }
+// ---------- sunucu rölesi ----------
+// Doğrudan WebRTC kanalı kurulamazsa (mobil veri / katı NAT; PeerJS'in ücretsiz TURN sunucuları kapandı) paketler
+// relay.php posta kutularıyla taşınır. Misafir 4 sn'de kanal açamazsa röleye geçer; oda sahibi odadayken röleyi hep dinler.
+// ponytail: HTTP yoklama (~20/sn, ek gecikme ~100-200 ms); çok oyuncuya çıkarsa WebSocket rölesi gerekir
+const RLY={me:'',host:false,conns:new Map(),out:[],fl:0,at:0};
+function RConn(id){
+  const h={};
+  return {peer:id,relay:true,closed:false,
+    on(e,f){ (h[e]||=[]).push(f); return this },
+    emit(e,a){ for(const f of h[e]||[]) try{ f(a) }catch(x){ console.error(x) } },
+    send(o){ if(this.closed) return;
+      const q=o.s&&RLY.out.find(m=>m.to==id&&m.d.s);   // gönderilmemiş eski durum paketinin yerine yenisi; olaylar birleşir
+      if(q){ if(q.d.fx?.length) o.fx=[...q.d.fx,...(o.fx||[])]; q.d=o } else RLY.out.push({to:id,d:o}) },
+    close(){ if(this.closed) return; this.closed=true; RLY.conns.delete(id); RLY.out.push({to:id,d:{bye:1}}); setTimeout(()=>this.emit('close')) }};
+}
+function rlyStart(me,host){ RLY.me=me; RLY.host=host; RLY.out=[]; RLY.conns.clear() }
+function rlyStop(){
+  for(const c of [...RLY.conns.values()]) c.close();
+  const me=RLY.me, out=RLY.out; RLY.me=''; RLY.out=[]; RLY.conns.clear();
+  if(me&&out.length) fetch('relay.php',{method:'POST',keepalive:true,body:JSON.stringify({me,out})}).catch(()=>{});
+}
+function rlyIn(m){
+  if(!m||typeof m.f!='string'||!m.d||typeof m.d!='object') return;
+  let c=RLY.conns.get(m.f);
+  if(!c){ if(!RLY.host||!m.d.hello) return; c=RConn(m.f); RLY.conns.set(m.f,c); wire(c,'host'); c.emit('open') }
+  if(m.d.bye){ c.closed=true; RLY.conns.delete(m.f); c.emit('close'); return }
+  c.emit('data',m.d);
+}
+// bağlı oyuncu varken iki istek hep uçuşta: biri dönünce hemen yenisi gider (sıra karışırsa eski durum paketi zaten atılır)
+async function rlyPump(){
+  if(RLY.fl>=2||!RLY.me) return;
+  RLY.fl++; RLY.at=performance.now();
+  const me=RLY.me, out=RLY.out.splice(0,90);
+  try{
+    const r=await fetch('relay.php',{method:'POST',cache:'no-store',body:JSON.stringify({me,out})}), L=r.ok?await r.json():[];
+    if(RLY.me===me&&Array.isArray(L)) L.forEach(rlyIn);
+  }catch{ await new Promise(r=>setTimeout(r,300)) }
+  RLY.fl--;
+  if(RLY.me&&RLY.conns.size) rlyPump();
+}
+setInterval(()=>{ if(RLY.me&&(RLY.conns.size||RLY.out.length||performance.now()-RLY.at>1000)) rlyPump() },50);   // bağlı oyuncu varken sık, odada beklerken saniyede bir
 // kayıplı kanalda tek seferlik ret mesajı birkaç kez gider, sonra kanal kapanır
 function reject(c,o){ for(const t of [0,150,300]) setTimeout(()=>{ try{c.send(o)}catch{} },t); setTimeout(()=>{ try{c.close()}catch{} },700) }
 function wire(c,role,mm){
@@ -847,7 +889,7 @@ function wire(c,role,mm){
     if(hostL||mode!='menu'){ try{c.close()}catch{} return }
     const L=hostL=newL(c);
     // kabul gelene kadar ad+şifre tekrar gider (zamanlayıcıyla: sekme arka plandayken de)
-    const hi=()=>{ if(hostL!==L||L.ok) return clearInterval(t); if(performance.now()-L.last>9000) return toMenu('Odaya bağlanılamadı.'); lsend(L,{hello:{n:myName,pw:joinPw}}) }, t=setInterval(hi,250); hi();
+    const hi=()=>{ if(hostL!==L||L.ok) return clearInterval(t); if(performance.now()-L.last>9000){ clearInterval(t); if(mm){ toMenu(); find() } else toMenu('Odaya bağlanılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.'); return } lsend(L,{hello:{n:myName,pw:joinPw}}) }, t=setInterval(hi,250); hi();
   });
   c.on('data',d=>{ if(hostL?.c===c&&d&&typeof d=='object') guestData(d) });
   // eşleşmede lobi sahibi başkasıyla eşleşmişse kanal veri gelmeden kapanır: aramaya devam et
@@ -885,7 +927,7 @@ function find(){
   cleanup(); searching=true;
   status('<span class="dots">Rakip aranıyor</span>',{cancel:true});
   const p=peer=new Peer(PFX+'lobi');
-  p.on('open',()=>{ if(peer!==p) return; roomKind='lobi'; roomBeat(); status('<span class="dots">Rakip bekleniyor</span><small>Biri “Rakip Bul”a bastığı ya da listeden seni seçtiği an 1\'e 1 maç başlar.</small>',{cancel:true}) });
+  p.on('open',()=>{ if(peer!==p) return; rlyStart(p.id,true); roomKind='lobi'; roomBeat(); status('<span class="dots">Rakip bekleniyor</span><small>Biri “Rakip Bul”a bastığı ya da listeden seni seçtiği an 1\'e 1 maç başlar.</small>',{cancel:true}) });
   p.on('connection',c=>wire(c,'host'));
   p.on('error',e=>{ if(peer!==p||links.length) return; e.type=='unavailable-id'?join(PFX+'lobi',true):toMenu(errMsg(e)) });
 }
@@ -900,7 +942,11 @@ function join(id,mm){
     else toMenu(!e||e.type=='peer-unavailable'?'Oda bulunamadı. Kodu kontrol et.':errMsg(e));
   };
   const timer=setTimeout(fail,9000);
-  p.on('open',()=>{ if(peer!==p) return; const c=p.connect(id,{serialization:'json'}); wire(c,'guest',mm); c.on('open',()=>clearTimeout(timer)) });
+  p.on('open',()=>{ if(peer!==p) return; const c=p.connect(id,{serialization:'json'}); wire(c,'guest',mm); c.on('open',()=>clearTimeout(timer));
+    setTimeout(()=>{   // doğrudan kanal açılmadı (oda var ama ağlar birbirine ulaşamıyor): sunucu rölesiyle bağlan
+      if(peer!==p||hostL) return;
+      clearTimeout(timer); rlyStart(p.id,false); const r=RConn(id); RLY.conns.set(id,r); wire(r,'guest',mm); r.emit('open');
+    },4000) });
   p.on('error',fail);
 }
 function host(){
@@ -909,7 +955,7 @@ function host(){
   room=Array.from({length:4},()=>'ABCDEFGHJKLMNPRSTUVYZ'[Math.random()*21|0]).join('');
   status('<span class="dots">Oda açılıyor</span>',{cancel:true});
   const p=peer=new Peer(PFX+'oda-'+room);
-  p.on('open',()=>{ if(peer!==p) return; roomKind='oda'; hostTeam=0; ph++; scr('lobby'); sys('Oda açıldı. Kodu paylaş ya da arkadaşlarını çağır.'); roomBeat(); if(FR.pend){ const c=FR.pend; FR.pend=null; invite(c) } });
+  p.on('open',()=>{ if(peer!==p) return; rlyStart(p.id,true); roomKind='oda'; hostTeam=0; ph++; scr('lobby'); sys('Oda açıldı. Kodu paylaş ya da arkadaşlarını çağır.'); roomBeat(); if(FR.pend){ const c=FR.pend; FR.pend=null; invite(c) } });
   p.on('connection',c=>wire(c,'host'));
   p.on('disconnected',()=>{ if(peer===p&&roomKind=='oda') try{ p.reconnect() }catch{} });
   p.on('error',e=>{ if(peer!==p||links.length) return; e.type=='unavailable-id'?host():toMenu(errMsg(e)) });
@@ -1802,7 +1848,7 @@ function hud(v,now){
   if(mode=='guest'||mode=='host'){
     let txt='', col='rgba(255,255,255,.55)';
     if(hostL){ const lag=now-hostL.last>1500, away=now-hostL.away<2500, pg=hostL.ping;
-      txt=away?'Oda sahibi oyundan çıktı, bekleniyor…':lag?'Bağlantı bekleniyor…':pg?`ping ${Math.round(pg)} ms`:''; if(lag||away) col='#ff9aa4'; else if(pg>150) col='#ffc83d' }
+      txt=away?'Oda sahibi oyundan çıktı, bekleniyor…':lag?'Bağlantı bekleniyor…':pg?`ping ${Math.round(pg)} ms${hostL.c.relay?' · sunucu üzerinden':''}`:''; if(lag||away) col='#ff9aa4'; else if(pg>150) col='#ffc83d' }
     else { const L=links.find(L=>now-L.last>1500||now-L.away<2500); if(L){ txt=L.n+' bekleniyor…'; col='#ff9aa4' } }
     ctx.textAlign='right'; ctx.font=F(700,15); ctx.fillStyle=col; ctx.fillText(txt,970,38);
   }
@@ -2123,7 +2169,7 @@ addEventListener('resize',resize);
 resize(); S=newGame(soloRoster()); showRec(); loadRooms(); frInit(); drawFr();
 document.fonts?.ready.then(resize);
 requestAnimationFrame(frame);
-window.__gg={tick:tickFrame,step,bot,get S(){ return S },get mode(){ return mode }};   // test: bölme gizliyken kareyi elle ilerletmek için
+window.__gg={get net(){ return {links,hostL,ph,net} },tick:tickFrame,step,bot,get S(){ return S },get mode(){ return mode }};   // test: bölme gizliyken kareyi elle ilerletmek için
 let h=''; try{ h=decodeURIComponent(location.hash.slice(1)).toUpperCase() }catch{}
 if(h) history.replaceState(null,'',location.pathname+location.search);
 if(/^ARK=[A-Z0-9]{6}$/.test(h)) addFriend(h.slice(4));

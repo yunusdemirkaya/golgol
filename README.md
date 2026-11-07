@@ -37,7 +37,7 @@ Top ayağa yakın sürülür: keskin dönüşte ve geri dönüşte top oyuncunun
 
 ## Ağ
 
-Host otoriter P2P (PeerJS). Odayı kuran oyuncu fiziği çalıştırır, misafirler ona bağlanır. Maç ortasında ayrılan oyuncunun yerine bot girer. Paket biçimi değiştiği için oda önekleri `golgol-v2-`; eski sürümle açık sekmeler yeni odaları görmez.
+Host otoriter P2P (PeerJS). Odayı kuran oyuncu fiziği çalıştırır, misafirler ona bağlanır. Maç ortasında ayrılan oyuncunun yerine bot girer. İki oyuncunun ağı doğrudan bağlanmaya izin vermezse (mobil veri, katı NAT; PeerJS'in ücretsiz TURN sunucuları artık çalışmıyor) misafir 4 saniye sonra `relay.php` sunucu rölesine geçer: paketler `data/relay/` altındaki posta kutularıyla taşınır, gecikme biraz artar. Paket biçimi değiştiği için oda önekleri `golgol-v2-`; eski sürümle açık sekmeler yeni odaları görmez.
 
 ## Sesler
 
