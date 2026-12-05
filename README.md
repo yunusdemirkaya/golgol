@@ -1,5 +1,11 @@
 # GolGol
 
+**▶ Oyna:** https://lightskyblue-donkey-697721.hostingersite.com/golgol/
+
+![GolGol: 3v3 bota karşı maç](ekran.jpg)
+
+> **EN:** A 3D arcade football game that runs in the browser: one `index.html`, Three.js + PeerJS, no build step. Online rooms for up to 8 players (1v1–4v4) with host-authoritative P2P, bots fill empty slots, and a tiny PHP mailbox relay (`relay.php`) as a fallback when WebRTC can't connect (mobile data, strict NAT). Installable as a PWA. MIT licensed.
+
 Tarayıcıda oynanan 3D arcade futbol. 1v1'den 4v4'e, 8 kişiye kadar online oda, kaos kartları. Kurulum ya da derleme yok: her şey `index.html` içinde; Three.js (0.160) ve PeerJS CDN'den yüklenir.
 
 ## Oynamak
@@ -44,3 +50,7 @@ Host otoriter P2P (PeerJS). Odayı kuran oyuncu fiziği çalıştırır, misafir
 ## Sesler
 
 `sfx/` klasöründeki kayıtlar [freesound.org](https://freesound.org) kaynaklı ve CC0 lisanslı: bittermelonheart (555042) ve purchasing102 (521825) vuruş, Rosa-Orenes256 (538422) ve Chaos-Kid (817398) düdük, itmightgetloud (829454, 829455) stadyum kalabalığı, mrrap4food (619007) "ooo" tepkisi, Anthousai (406490) direk sesi. Ses dosyası yüklenemezse oyun aynı sesleri WebAudio ile üretir.
+
+## Lisans
+
+Kod [MIT](LICENSE) lisanslı. `sfx/` içindeki sesler yukarıda belirtildiği gibi CC0.
